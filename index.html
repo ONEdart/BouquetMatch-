@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BUKET.AI — Fuzzy Logic Recommender</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #0a0a0a;
+    --paper: #f7f7f5;
+    --mid: #e0dfd9;
+    --rule: #c8c7c0;
+    --accent: #0a0a0a;
+    --skip-bg: #f0f0eb;
+  }
+
+  html { background: var(--paper); }
+  body { font-family: 'JetBrains Mono', monospace; background: var(--paper); color: var(--ink); }
+
+  .font-display { font-family: 'Barlow Condensed', sans-serif; }
+
+  /* BRUTALIST BORDERS */
+  .hard-border { border: 2px solid var(--ink); }
+  .hard-border-thin { border: 1.5px solid var(--ink); }
+
+  /* RULE SEPARATOR */
+  .rule { border-top: 2px solid var(--ink); }
+  .rule-thin { border-top: 1px solid var(--rule); }
+
+  /* INPUT */
+  input[type="number"], select {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    outline: none;
+    padding: 0.55rem 0.75rem;
+    width: 100%;
+    -moz-appearance: textfield;
+    appearance: textfield;
+    color: var(--ink);
+    transition: background 0.1s;
+  }
+  input[type="number"]:focus, select:focus {
+    background: #fffff0;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  input[type="number"]:disabled, select:disabled {
+    background: var(--skip-bg);
+    color: #999;
+    border-color: var(--rule);
+    cursor: not-allowed;
+  }
+
+  /* TOGGLE SWITCH */
+  .toggle-wrap { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; user-select: none; }
+  .toggle-track {
+    position: relative; width: 36px; height: 20px;
+    border: 2px solid var(--ink);
+    background: #fff;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+  .toggle-track.on { background: var(--ink); }
+  .toggle-knob {
+    position: absolute; top: 2px; left: 2px;
+    width: 12px; height: 12px;
+    background: var(--ink);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .toggle-track.on .toggle-knob { transform: translateX(16px); background: #fff; }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.55rem 1.25rem;
+    border: 2px solid var(--ink);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s, box-shadow 0.1s;
+    line-height: 1.2;
+  }
+  .btn:hover { background: var(--ink); color: #fff; }
+  .btn:active { box-shadow: none; transform: translate(2px,2px); }
+  .btn-solid { background: var(--ink); color: #fff; }
+  .btn-solid:hover { background: #333; }
+
+  /* SCORE BAR */
+  .score-track {
+    width: 100%; height: 6px;
+    background: var(--mid);
+    border: 1.5px solid var(--ink);
+    position: relative;
+    overflow: hidden;
+  }
+  .score-fill {
+    height: 100%;
+    background: var(--ink);
+    transition: width 0.5s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+
+  /* BADGE */
+  .badge {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.15rem 0.45rem;
+    border: 1.5px solid var(--ink);
+    line-height: 1.4;
+  }
+  .badge-skip { background: var(--skip-bg); color: #666; border-color: var(--rule); border-style: dashed; }
+  .badge-rank { background: var(--ink); color: #fff; font-size: 0.7rem; }
+
+  /* CARD */
+  .buket-card {
+    border: 2px solid var(--ink);
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    animation: cardIn 0.25s ease both;
+  }
+  .buket-card:nth-child(1) { animation-delay: 0.00s; }
+  .buket-card:nth-child(2) { animation-delay: 0.04s; }
+  .buket-card:nth-child(3) { animation-delay: 0.08s; }
+  .buket-card:nth-child(4) { animation-delay: 0.12s; }
+  .buket-card:nth-child(5) { animation-delay: 0.16s; }
+  .buket-card:nth-child(6) { animation-delay: 0.20s; }
+  .buket-card:nth-child(7) { animation-delay: 0.24s; }
+  .buket-card:nth-child(8) { animation-delay: 0.28s; }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* TOP CARD ACCENT */
+  .card-top-bar {
+    height: 4px;
+    background: var(--ink);
+  }
+  .buket-card.rank-1 .card-top-bar { height: 6px; background: var(--ink); }
+
+  /* WARNA DOT */
+  .warna-dot {
+    display: inline-block; width: 10px; height: 10px;
+    border: 1.5px solid var(--ink);
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    border: 2px dashed var(--rule);
+    background: var(--skip-bg);
+    padding: 3rem 2rem;
+    text-align: center;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--paper); }
+  ::-webkit-scrollbar-thumb { background: var(--ink); }
+
+  /* TICKER header */
+  .ticker-wrap { overflow: hidden; border-bottom: 2px solid var(--ink); }
+  .ticker-inner {
+    display: inline-flex; white-space: nowrap;
+    animation: ticker 22s linear infinite;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.78rem; letter-spacing: 0.1em; font-weight: 600;
+    text-transform: uppercase; color: var(--ink);
+  }
+  .ticker-inner span { padding: 0.3rem 2.5rem; }
+  @keyframes ticker {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+
+  /* GRID */
+  @media (min-width: 768px) {
+    .form-grid { grid-template-columns: 1fr 1fr; }
+    .card-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (min-width: 1100px) {
+    .card-grid { grid-template-columns: 1fr 1fr 1fr; }
+  }
+
+  /* TOOLTIP */
+  [data-tip] { position: relative; }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 6px); left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink); color: #fff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem; padding: 0.3rem 0.6rem;
+    white-space: nowrap; pointer-events: none;
+    opacity: 0; transition: opacity 0.15s;
+    z-index: 10;
+  }
+  [data-tip]:hover::after { opacity: 1; }
+
+  /* FOCUS visible */
+  *:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ TICKER ═══ -->
+  <div class="ticker-wrap" aria-hidden="true">
+    <div class="ticker-inner">
+      <span>BUKET.AI</span><span>—</span>
+      <span>FUZZY LOGIC MAMDANI</span><span>—</span>
+      <span>REKOMENDASI BUKET BUNGA REAL-TIME</span><span>—</span>
+      <span>TANPA LOGIN</span><span>—</span>
+      <span>TANPA RATING</span><span>—</span>
+      <span>SKIP KRITERIA YANG TIDAK DIINGINKAN</span><span>—</span>
+      <span>BUKET.AI</span><span>—</span>
+      <span>FUZZY LOGIC MAMDANI</span><span>—</span>
+      <span>REKOMENDASI BUKET BUNGA REAL-TIME</span><span>—</span>
+      <span>TANPA LOGIN</span><span>—</span>
+      <span>TANPA RATING</span><span>—</span>
+      <span>SKIP KRITERIA YANG TIDAK DIINGINKAN</span><span>—</span>
+    </div>
+  </div>
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="rule" style="padding:2rem 1.5rem 1.5rem; border-bottom: 2px solid var(--ink);">
+    <div style="max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <div class="font-display" style="font-size:clamp(2.8rem,6vw,5rem); font-weight:900; line-height:0.92; letter-spacing:-0.01em; text-transform:uppercase;">
+          BUKET<span style="color:#fff; -webkit-text-stroke:2px var(--ink);">.AI</span>
+        </div>
+        <div style="font-size:0.72rem; letter-spacing:0.14em; text-transform:uppercase; margin-top:0.6rem; color:#555;">
+          AI / SPK — Sistem Pendukung Keputusan Buket Bunga
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.68rem; letter-spacing:0.1em; text-transform:uppercase; color:#888; margin-bottom:0.25rem;">ENGINE</div>
+        <div class="badge hard-border-thin" style="font-size:0.75rem;">Mamdani · 9 Rules · COG</div>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width:1200px; margin:0 auto; padding:0 1.5rem 4rem;">
+
+    <!-- ═══ FORM PANEL ═══ -->
+    <section style="padding:1.5rem 0; border-bottom:2px solid var(--ink); margin-bottom:1.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.25rem;">
+        <div class="font-display" style="font-size:1.1rem; font-weight:700; letter-spacing:0.05em; text-transform:uppercase;">
+          // INPUT KRITERIA
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn" @click="resetToDefault" aria-label="Reset ke nilai default">↺ Reset</button>
+          <button class="btn btn-solid" @click="acakContoh" aria-label="Isi dengan contoh acak">⚂ Acak Contoh</button>
+        </div>
+      </div>
+
+      <div class="form-grid" style="display:grid; gap:1px; background:var(--ink); border:2px solid var(--ink);">
+
+        <!-- BUDGET -->
+        <div style="background:var(--paper); padding:1.25rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+            <label for="inp-budget" style="font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; font-weight:700;">Budget (Rp)</label>
+            <label class="toggle-wrap"
+                   data-tip="Abaikan kriteria ini, semua buket dianggap cocok"
+                   @keydown.enter="state.skipBudget = !state.skipBudget"
+                   tabindex="0" role="switch" :aria-checked="state.skipBudget">
+              <div class="toggle-track" :class="{on: state.skipBudget}">
+                <div class="toggle-knob"></div>
+              </div>
+              <input type="checkbox" v-model="state.skipBudget" class="sr-only" aria-label="Skip budget"/>
+              <span style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em; color:#555;">Skip</span>
+            </label>
+          </div>
+          <div style="position:relative;">
+            <input id="inp-budget" type="number" v-model.number="state.budget"
+                   :disabled="state.skipBudget"
+                   min="10000" max="5000000" step="10000"
+                   aria-label="Masukkan budget dalam rupiah"/>
+            <div v-if="state.skipBudget" class="badge badge-skip"
+                 style="position:absolute; right:8px; top:50%; transform:translateY(-50%);">Diabaikan</div>
+          </div>
+          <div style="font-size:0.65rem; color:#888; margin-top:0.5rem;">
+            Rp{{ formatRupiah(state.budget) }} · Step Rp10.000
+          </div>
+        </div>
+
+        <!-- ACARA -->
+        <div style="background:var(--paper); padding:1.25rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+            <label for="inp-acara" style="font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; font-weight:700;">Acara</label>
+            <label class="toggle-wrap"
+                   data-tip="Abaikan kriteria ini, semua buket dianggap cocok"
+                   @keydown.enter="state.skipAcara = !state.skipAcara"
+                   tabindex="0" role="switch" :aria-checked="state.skipAcara">
+              <div class="toggle-track" :class="{on: state.skipAcara}">
+                <div class="toggle-knob"></div>
+              </div>
+              <input type="checkbox" v-model="state.skipAcara" class="sr-only" aria-label="Skip acara"/>
+              <span style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em; color:#555;">Skip</span>
+            </label>
+          </div>
+          <div style="position:relative;">
+            <select id="inp-acara" v-model="state.acara" :disabled="state.skipAcara" aria-label="Pilih jenis acara">
+              <option value="ulang tahun">🎂 Ulang Tahun</option>
+              <option value="romantis">💑 Romantis</option>
+              <option value="pernikahan">💍 Pernikahan</option>
+              <option value="simpati">🕊️ Simpati</option>
+              <option value="sederhana">🌿 Sederhana</option>
+            </select>
+            <div v-if="state.skipAcara" class="badge badge-skip"
+                 style="position:absolute; right:32px; top:50%; transform:translateY(-50%);">Diabaikan</div>
+          </div>
+        </div>
+
+        <!-- WARNA -->
+        <div style="background:var(--paper); padding:1.25rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+            <label for="inp-warna" style="font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; font-weight:700;">Preferensi Warna</label>
+            <label class="toggle-wrap"
+                   data-tip="Abaikan kriteria ini, semua buket dianggap cocok"
+                   @keydown.enter="state.skipWarna = !state.skipWarna"
+                   tabindex="0" role="switch" :aria-checked="state.skipWarna">
+              <div class="toggle-track" :class="{on: state.skipWarna}">
+                <div class="toggle-knob"></div>
+              </div>
+              <input type="checkbox" v-model="state.skipWarna" class="sr-only" aria-label="Skip warna"/>
+              <span style="font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em; color:#555;">Skip</span>
+            </label>
+          </div>
+          <div style="position:relative;">
+            <select id="inp-warna" v-model="state.warna" :disabled="state.skipWarna" aria-label="Pilih preferensi warna">
+              <option value="bebas">🌈 Bebas (semua warna)</option>
+              <option value="merah">🔴 Merah</option>
+              <option value="putih">⚪ Putih</option>
+              <option value="kuning">🟡 Kuning</option>
+              <option value="pink">🌸 Pink</option>
+              <option value="campur">🎨 Campur</option>
+            </select>
+            <div v-if="state.skipWarna" class="badge badge-skip"
+                 style="position:absolute; right:32px; top:50%; transform:translateY(-50%);">Diabaikan</div>
+          </div>
+        </div>
+
+        <!-- STATUS PANEL -->
+        <div style="background:var(--ink); padding:1.25rem; color:#fff;">
+          <div style="font-size:0.68rem; letter-spacing:0.12em; text-transform:uppercase; margin-bottom:1rem; color:#aaa;">Status Inferensi</div>
+          <div style="display:flex; flex-direction:column; gap:0.6rem;">
+            <div style="display:flex; justify-content:space-between; font-size:0.72rem;">
+              <span style="color:#aaa;">Aktif Kriteria</span>
+              <span style="font-weight:700;">{{ 3 - [state.skipBudget, state.skipAcara, state.skipWarna].filter(Boolean).length }}/3</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.72rem;">
+              <span style="color:#aaa;">Total Buket</span>
+              <span style="font-weight:700;">{{ rekomendasi.length }}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.72rem;">
+              <span style="color:#aaa;">Skor Tertinggi</span>
+              <span style="font-weight:700;">{{ rekomendasi.length ? rekomendasi[0].skor.toFixed(1) : '—' }}</span>
+            </div>
+            <div class="rule-thin" style="border-color:#333; margin:0.25rem 0;"></div>
+            <div style="font-size:0.68rem; color:#666; line-height:1.5;">
+              Skip aktif: {{ [state.skipBudget?'Budget':'', state.skipAcara?'Acara':'', state.skipWarna?'Warna':''].filter(Boolean).join(', ') || 'Tidak ada' }}
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ═══ RESULTS HEADER ═══ -->
+    <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+      <div class="font-display" style="font-size:1.1rem; font-weight:700; letter-spacing:0.05em; text-transform:uppercase;">
+        // REKOMENDASI
+        <span style="font-weight:400; color:#888;">({{ rekomendasi.length }} buket)</span>
+      </div>
+      <div style="font-size:0.65rem; letter-spacing:0.1em; text-transform:uppercase; color:#888;">
+        Diurutkan: Skor Fuzzy ↓
+      </div>
+    </div>
+
+    <!-- ═══ EMPTY STATE ═══ -->
+    <div v-if="rekomendasi.length === 0" class="empty-state">
+      <div class="font-display" style="font-size:2.5rem; font-weight:900; text-transform:uppercase; margin-bottom:0.75rem;">
+        ⊘ Tidak Ada Buket
+      </div>
+      <div style="font-size:0.78rem; color:#666; line-height:1.7; margin-bottom:1.25rem;">
+        Semua skor = 0. Budget mungkin terlalu kecil atau kriteria terlalu ketat.
+      </div>
+      <div style="display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap;">
+        <button class="btn" @click="state.skipBudget = true">Skip Budget</button>
+        <button class="btn" @click="state.skipAcara = true">Skip Acara</button>
+        <button class="btn btn-solid" @click="resetToDefault">Reset Default</button>
+      </div>
+    </div>
+
+    <!-- ═══ CARD GRID ═══ -->
+    <div v-else class="card-grid" style="display:grid; gap:2px; background:var(--ink);">
+      <div v-for="(b, i) in rekomendasi" :key="b.id"
+           class="buket-card" :class="{'rank-1': i===0}">
+        <div class="card-top-bar"></div>
+        <div style="padding:1rem; flex:1; display:flex; flex-direction:column; gap:0.75rem;">
+
+          <!-- CARD HEADER -->
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+            <div>
+              <div class="badge badge-rank" style="margin-bottom:0.4rem;">#{{ i+1 }}</div>
+              <div class="font-display" style="font-size:1.15rem; font-weight:700; text-transform:uppercase; line-height:1.15;">
+                {{ b.nama }}
+              </div>
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <div style="font-size:0.62rem; text-transform:uppercase; letter-spacing:0.1em; color:#888; margin-bottom:0.2rem;">Harga</div>
+              <div style="font-size:0.95rem; font-weight:700;">Rp{{ formatRupiah(b.harga) }}</div>
+            </div>
+          </div>
+
+          <!-- SEPARATOR -->
+          <div class="rule-thin"></div>
+
+          <!-- WARNA & ACARA -->
+          <div style="display:flex; flex-direction:column; gap:0.35rem;">
+            <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888;">Warna</div>
+            <div style="display:flex; align-items:center; gap:0.35rem; font-size:0.78rem;">
+              <span class="warna-dot" :style="dotStyle(b.warna)"></span>
+              {{ b.warna.charAt(0).toUpperCase() + b.warna.slice(1) }}
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:0.35rem;">
+            <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888;">Acara</div>
+            <div style="display:flex; gap:0.3rem; flex-wrap:wrap;">
+              <span v-for="a in b.acara" :key="a" class="badge" style="font-size:0.65rem;">{{ a }}</span>
+            </div>
+          </div>
+
+          <!-- SEPARATOR -->
+          <div class="rule-thin" style="margin-top:auto;"></div>
+
+          <!-- SCORE SECTION -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.45rem;">
+              <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888;">Skor Fuzzy</div>
+              <div style="font-size:1.1rem; font-weight:700;">{{ b.skor.toFixed(1) }}<span style="font-size:0.65rem; font-weight:400; color:#888;">/100</span></div>
+            </div>
+            <div class="score-track" role="progressbar" :aria-valuenow="b.skor" aria-valuemin="0" aria-valuemax="100" :aria-label="`Skor fuzzy ${b.skor.toFixed(1)} dari 100`">
+              <div class="score-fill" :style="{width: b.skor+'%'}"></div>
+            </div>
+            <!-- DETAIL SKOR -->
+            <div style="display:flex; gap:0.75rem; margin-top:0.5rem; flex-wrap:wrap;">
+              <div style="font-size:0.6rem; color:#888;">H:{{ b.debug.rasio.toFixed(2) }}</div>
+              <div style="font-size:0.6rem; color:#888;">A:{{ b.debug.cocok.toFixed(2) }}</div>
+              <div style="font-size:0.6rem; color:#888;">W:+{{ b.debug.bonusWarna }}</div>
+              <div style="font-size:0.6rem; color:#888;">Crisp:{{ b.debug.crisp.toFixed(1) }}</div>
+            </div>
+          </div>
+
+          <!-- PESAN BUTTON -->
+          <button class="btn btn-solid" style="width:100%; margin-top:0.25rem;"
+                  @click="pesan(b)" :aria-label="`Pesan ${b.nama}`">
+            Pesan → {{ b.nama }}
+          </button>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ LEGEND ═══ -->
+    <section style="margin-top:2rem; border:2px solid var(--ink); padding:1.25rem;">
+      <div class="font-display" style="font-size:0.9rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:1rem;">// Cara Kerja Fuzzy Mamdani</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:1px; background:var(--ink);">
+        <div style="background:var(--paper); padding:1rem;">
+          <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888; margin-bottom:0.4rem;">① Fuzzifikasi</div>
+          <div style="font-size:0.72rem; line-height:1.6;">Rasio harga & kecocokan acara dikonversi ke derajat keanggotaan (0–1) menggunakan fungsi trapesium/segitiga.</div>
+        </div>
+        <div style="background:var(--paper); padding:1rem;">
+          <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888; margin-bottom:0.4rem;">② Inferensi (9 Aturan)</div>
+          <div style="font-size:0.72rem; line-height:1.6;">Min(µ_harga, µ_acara) per aturan. Output: Rendah(20), Sedang(50), Tinggi(80), SangatTinggi(100).</div>
+        </div>
+        <div style="background:var(--paper); padding:1rem;">
+          <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888; margin-bottom:0.4rem;">③ Defuzzifikasi (COG)</div>
+          <div style="font-size:0.72rem; line-height:1.6;">Weighted average: Σ(µ×output)/Σµ. Ditambah bonus warna (exact +5, mixed +2).</div>
+        </div>
+        <div style="background:var(--paper); padding:1rem;">
+          <div style="font-size:0.65rem; text-transform:uppercase; letter-spacing:0.1em; color:#888; margin-bottom:0.4rem;">⊘ Skip Aktif</div>
+          <div style="font-size:0.72rem; line-height:1.6;">Skip Budget → rasio=0 (murah sempurna). Skip Acara → cocok=1. Skip Warna → bonus=0.</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer style="border-top:2px solid var(--ink); padding:1rem 1.5rem; text-align:center;">
+    <div style="font-size:0.62rem; letter-spacing:0.12em; text-transform:uppercase; color:#888;">
+      BUKET.AI — Fuzzy Logic Mamdani SPK — Vue 3 CDN — Tailwind CSS — No Build Step
+    </div>
+  </footer>
+
+</div>
+
+<script>
+const { createApp, reactive, computed, watch, onMounted } = Vue;
+
+// ═══════════════════════════════════════════════
+//  DATA BUKET
+// ═══════════════════════════════════════════════
+const buketData = [
+  { id:1, nama:"Mawar Merah",    harga:150000, acara:["ulang tahun","romantis"],           warna:"merah"  },
+  { id:2, nama:"Lily Putih",     harga:200000, acara:["pernikahan","simpati"],              warna:"putih"  },
+  { id:3, nama:"Tulip Kuning",   harga:180000, acara:["ulang tahun","sederhana"],           warna:"kuning" },
+  { id:4, nama:"Baby Breath",    harga:90000,  acara:["simpati","sederhana"],               warna:"putih"  },
+  { id:5, nama:"Buket Campur",   harga:120000, acara:["ulang tahun","sahabat"],             warna:"campur" },
+  { id:6, nama:"Peony Pink",     harga:250000, acara:["romantis","pernikahan"],             warna:"pink"   },
+  { id:7, nama:"Anggrek Ungu",   harga:220000, acara:["pernikahan"],                        warna:"campur" },
+  { id:8, nama:"Sunflower",      harga:130000, acara:["ulang tahun","sederhana"],           warna:"kuning" },
+  { id:9, nama:"Violet Simpati", harga:80000,  acara:["simpati","sederhana"],               warna:"pink"   },
+  { id:10,nama:"Rose Romantis",  harga:170000, acara:["romantis","ulang tahun"],            warna:"merah"  },
+  { id:11,nama:"Gardenia Putih", harga:300000, acara:["pernikahan","simpati"],              warna:"putih"  },
+  { id:12,nama:"Buket Sahabat",  harga:110000, acara:["ulang tahun","sahabat","sederhana"],warna:"campur" },
+];
+
+// ═══════════════════════════════════════════════
+//  TABEL MAPPING ACARA
+// ═══════════════════════════════════════════════
+const acaraMapping = {
+  "ulang tahun": { "ulang tahun":1, "sahabat":0.8, "romantis":0.6, "sederhana":0.5, "pernikahan":0.3, "simpati":0.2 },
+  "romantis":    { "romantis":1, "pernikahan":0.8, "ulang tahun":0.7, "sahabat":0.5, "sederhana":0.4, "simpati":0.1 },
+  "pernikahan":  { "pernikahan":1, "romantis":0.7, "ulang tahun":0.4, "sederhana":0.3, "simpati":0.2, "sahabat":0.3 },
+  "simpati":     { "simpati":1, "sederhana":0.5, "pernikahan":0.2, "ulang tahun":0.1, "romantis":0.1, "sahabat":0.2 },
+  "sederhana":   { "sederhana":1, "ulang tahun":0.6, "sahabat":0.7, "simpati":0.5, "romantis":0.3, "pernikahan":0.2 },
+};
+
+// ═══════════════════════════════════════════════
+//  FUZZY MEMBERSHIP FUNCTIONS
+// ═══════════════════════════════════════════════
+// Harga – trapesium kiri [0, 0.5]
+function muMurah(x)    { return Math.max(0, Math.min(1, (0.5 - x) / 0.5)); }
+// Harga – segitiga [0.3, 0.55, 0.8]
+function muSedangH(x)  {
+  if (x <= 0.3 || x >= 0.8) return 0;
+  if (x <= 0.55) return (x - 0.3) / (0.55 - 0.3);
+  return (0.8 - x) / (0.8 - 0.55);
+}
+// Harga – trapesium kanan [0.7, 1.2]
+function muMahal(x)    { return Math.max(0, Math.min(1, (x - 0.7) / (1.2 - 0.7))); }
+
+// Acara – trapesium kiri [0, 0.3, 0.6]
+function muTidakCocok(v){ return Math.max(0, Math.min(1, (0.6 - v) / 0.3)); }
+// Acara – segitiga [0.3, 0.55, 0.8]
+function muCukup(v)     {
+  if (v <= 0.3 || v >= 0.8) return 0;
+  if (v <= 0.55) return (v - 0.3) / (0.55 - 0.3);
+  return (0.8 - v) / (0.8 - 0.55);
+}
+// Acara – trapesium kanan [0.5, 0.8]
+function muSangatCocok(v){ return Math.max(0, Math.min(1, (v - 0.5) / (0.8 - 0.5))); }
+
+// ═══════════════════════════════════════════════
+//  FUZZY RULES (Harga-membership, Acara-membership → crisp output)
+// ═══════════════════════════════════════════════
+const rules = [
+  { h:"murah",  a:"sangatCocok", out:100 },
+  { h:"murah",  a:"cukup",       out:80  },
+  { h:"murah",  a:"tidakCocok",  out:50  },
+  { h:"sedang", a:"sangatCocok", out:80  },
+  { h:"sedang", a:"cukup",       out:50  },
+  { h:"sedang", a:"tidakCocok",  out:20  },
+  { h:"mahal",  a:"sangatCocok", out:50  },
+  { h:"mahal",  a:"cukup",       out:20  },
+  { h:"mahal",  a:"tidakCocok",  out:20  },
+];
+
+// ═══════════════════════════════════════════════
+//  CORE SCORING FUNCTION
+// ═══════════════════════════════════════════════
+function hitungSkorBuket(buket, budget, acara, warna, skipBudget, skipAcara, skipWarna) {
+  // 1. RASIO HARGA
+  const rasio = skipBudget ? 0 : (budget > 0 ? buket.harga / budget : 99);
+
+  // 2. KECOCOKAN ACARA
+  let cocok = 1;
+  if (!skipAcara) {
+    const map = acaraMapping[acara] || {};
+    cocok = Math.max(...buket.acara.map(a => map[a] !== undefined ? map[a] : 0), 0);
+  }
+
+  // 3. FUZZIFIKASI
+  const hMembership = { murah: muMurah(rasio), sedang: muSedangH(rasio), mahal: muMahal(rasio) };
+  const aMembership = { sangatCocok: muSangatCocok(cocok), cukup: muCukup(cocok), tidakCocok: muTidakCocok(cocok) };
+
+  // 4. INFERENSI + DEFUZZIFIKASI (COG)
+  let sumWeighted = 0, sumMu = 0;
+  for (const r of rules) {
+    const mu = Math.min(hMembership[r.h], aMembership[r.a]);
+    if (mu > 0) {
+      sumWeighted += mu * r.out;
+      sumMu += mu;
+    }
+  }
+  const crisp = sumMu > 0 ? sumWeighted / sumMu : 0;
+
+  // 5. BONUS WARNA
+  let bonusWarna = 0;
+  if (!skipWarna && warna !== "bebas") {
+    if (warna === buket.warna) bonusWarna = 5;
+    else if ((warna === "campur" && buket.warna !== "campur") || (warna !== "campur" && buket.warna === "campur")) bonusWarna = 2;
+  }
+
+  const skor = Math.min(100, Math.max(0, crisp + bonusWarna));
+  return { skor, debug: { rasio, cocok, crisp, bonusWarna } };
+}
+
+// ═══════════════════════════════════════════════
+//  VUE APP
+// ═══════════════════════════════════════════════
+const STORAGE_KEY = 'buket-ai-state-v1';
+
+const defaultState = {
+  budget: 150000,
+  acara: 'ulang tahun',
+  warna: 'bebas',
+  skipBudget: false,
+  skipAcara: false,
+  skipWarna: false,
+};
+
+createApp({
+  setup() {
+    // Load from localStorage if available
+    let saved = {};
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch {}
+
+    const state = reactive({ ...defaultState, ...saved });
+
+    // Persist to localStorage
+    watch(() => ({ ...state }), (val) => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(val)); } catch {}
+    }, { deep: true });
+
+    // COMPUTED: rekomendasi
+    const rekomendasi = computed(() => {
+      const results = buketData.map(b => {
+        const { skor, debug } = hitungSkorBuket(
+          b, state.budget, state.acara, state.warna,
+          state.skipBudget, state.skipAcara, state.skipWarna
+        );
+        return { ...b, skor, debug };
+      });
+      return results.filter(b => b.skor > 0).sort((a, b) => b.skor - a.skor);
+    });
+
+    // ACTIONS
+    function resetToDefault() {
+      Object.assign(state, defaultState);
+    }
+
+    const contohData = [
+      { budget: 100000, acara: 'simpati',    warna: 'putih',  skipBudget:false, skipAcara:false, skipWarna:false },
+      { budget: 200000, acara: 'romantis',   warna: 'merah',  skipBudget:false, skipAcara:false, skipWarna:false },
+      { budget: 300000, acara: 'pernikahan', warna: 'putih',  skipBudget:false, skipAcara:false, skipWarna:false },
+      { budget: 120000, acara: 'ulang tahun',warna: 'campur', skipBudget:false, skipAcara:false, skipWarna:true  },
+      { budget: 150000, acara: 'sederhana',  warna: 'bebas',  skipBudget:true,  skipAcara:false, skipWarna:false },
+    ];
+    let contohIdx = 0;
+    function acakContoh() {
+      const c = contohData[contohIdx % contohData.length];
+      contohIdx++;
+      Object.assign(state, c);
+    }
+
+    function formatRupiah(n) {
+      return Number(n).toLocaleString('id-ID');
+    }
+
+    const warnaColors = {
+      merah: '#dc2626', putih: '#e5e7eb', kuning: '#facc15',
+      pink: '#ec4899', campur: 'linear-gradient(135deg,#dc2626,#facc15,#ec4899)', default: '#a0a0a0'
+    };
+    function dotStyle(w) {
+      if (w === 'campur') return { background: 'linear-gradient(135deg,#dc2626,#facc15,#ec4899)' };
+      return { background: warnaColors[w] || warnaColors.default };
+    }
+
+    function pesan(b) {
+      alert(`Halo! Anda memilih:\n\n🌸 ${b.nama}\n💰 Rp${formatRupiah(b.harga)}\n🎯 Skor Fuzzy: ${b.skor.toFixed(1)}/100\n\n(Demo — silahkan hubungi penjual untuk memesan)`);
+    }
+
+    return { state, rekomendasi, resetToDefault, acakContoh, formatRupiah, dotStyle, pesan };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
